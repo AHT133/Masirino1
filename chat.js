@@ -16,7 +16,11 @@ const PROVIDER = env("AI_PROVIDER").toLowerCase() || "gemini";
 const [defaultUrl, defaultModel] = PROVIDERS[PROVIDER] || ["", ""];
 const AI_URL = PROVIDER === "custom" ? env("AI_URL") : defaultUrl;
 const MODEL = env("AI_MODEL") || defaultModel;
-const API_KEY = env("AI_API_KEY");
+// گیومه، فاصله یا «AI_API_KEY=» که هنگام چسباندن کلید اضافه شده باشد حذف می‌شود
+const API_KEY = (env("AI_API_KEY") || env("GEMINI_API_KEY"))
+  .replace(/^(AI_API_KEY|GEMINI_API_KEY)\s*=\s*/, "").replace(/^Bearer\s+/i, "").replace(/["'\s]/g, "");
+// اگر مدل اصلی در دسترس نبود یا سهمیه‌اش پر بود، مدل‌های بعدی امتحان می‌شوند
+const MODELS = PROVIDER === "gemini" ? [...new Set([MODEL, "gemini-3.5-flash-lite", "gemini-3.6-flash"])] : [MODEL];
 
 const SYSTEM_PROMPT =
   "تو دستیار آموزشی سایت مسیرینو هستی. به فارسی روان، دوستانه و کاربردی جواب بده. " +
@@ -71,27 +75,38 @@ async function askAI(messages) {
   const headers = { "Content-Type": "application/json" };
   if (API_KEY) headers.Authorization = "Bearer " + API_KEY;
   let response, result;
-  try {
-    response = await fetch(AI_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ model: MODEL, messages }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    result = await response.text();
-  } catch (e) {
-    console.error("AI connection error:", e.cause?.message || e.message);
-    throw new ChatError(502, "به سرویس هوش مصنوعی وصل نشدم. کمی بعد دوباره تلاش کن.");
+  for (const model of MODELS) {
+    try {
+      response = await fetch(AI_URL, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ model, messages }),
+        signal: AbortSignal.timeout(50_000),
+      });
+      result = await response.text();
+    } catch (e) {
+      console.error("AI connection error:", e.cause?.message || e.message);
+      throw new ChatError(502, "به سرویس هوش مصنوعی وصل نشدم. کمی بعد دوباره تلاش کن.");
+    }
+    if (response.ok || ![404, 429, 500, 503].includes(response.status)) break;
+    console.error("AI model failed:", model, response.status);
   }
   if (!response.ok) {
     console.error("AI error", response.status, result.slice(0, 600));
     const known = {
       401: "کلید API درست نیست.",
-      403: "سرویس دسترسی را رد کرد (کلید یا منطقه پشتیبانی‌نشده).",
+      403: "سرویس دسترسی را رد کرد (کلید مسدود یا منطقه پشتیبانی‌نشده).",
       404: "نام مدل یا آدرس سرویس درست نیست.",
       429: "سقف استفاده سرویس پر شده؛ کمی بعد دوباره تلاش کن.",
+      503: "سرویس هوش مصنوعی شلوغ است؛ کمی بعد دوباره تلاش کن.",
     };
-    throw new ChatError(502, known[response.status] || `خطای سرویس هوش مصنوعی (${response.status}). جزئیات در بخش Logs پروژه Vercel است.`);
+    const message = /api.?key/i.test(result) && [400, 401, 403].includes(response.status)
+      ? "کلید API نامعتبر است. کلید تازه را در AI_API_KEY بگذار و Redeploy کن."
+      : known[response.status] || `خطای سرویس هوش مصنوعی (${response.status}).`;
+    const error = new ChatError(502, message);
+    // متن خطای سرویس برای صفحه عیب‌یابی (بدون کلید)
+    error.detail = (API_KEY ? result.split(API_KEY).join("***") : result).slice(0, 400);
+    throw error;
   }
   let reply;
   try { reply = JSON.parse(result).choices[0].message.content; }
@@ -127,8 +142,26 @@ function readBody(req) {
   return body;
 }
 
+// عیب‌یابی: آدرس /api/chat را در مرورگر باز کن (نتیجه یک دقیقه نگه داشته می‌شود)
+let health = { time: 0 };
+async function diagnose() {
+  if (Date.now() - health.time < 60_000) return health.result;
+  const result = { backend: "ok", provider: PROVIDER, model: MODEL, keyIsSet: Boolean(API_KEY) };
+  try {
+    await askAI([{ role: "user", content: "سلام" }]);
+    result.ai = "ok";
+  } catch (e) {
+    result.ai = "error";
+    result.message = e.message;
+    if (e.detail) result.detail = e.detail;
+  }
+  health = { time: Date.now(), result };
+  return result;
+}
+
 module.exports = async function handler(req, res) {
   try {
+    if (req.method === "GET") return send(res, 200, await diagnose());
     if (req.method !== "POST") throw new ChatError(405, "فقط درخواست POST پذیرفته می‌شود.");
     // درخواست از سایت‌های دیگر پذیرفته نمی‌شود
     const origin = req.headers.origin;

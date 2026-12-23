@@ -398,7 +398,7 @@ render();
     body:JSON.stringify({profile:profileData(),messages:history.slice(-12)})});
    const data=await res.json().catch(()=>({}));
    if(mine!==controller)return;
-   if(!res.ok||!data.reply)throw new Error(data.error||"سرور جواب درستی نداد. لاگ‌های پروژه در Vercel را بررسی کن.");
+   if(!res.ok||!data.reply)throw new Error(data.error||(res.status===404?"بک‌اند پیدا نشد (خطای 404). پوشه api باید کنار index.html در مخزن باشد.":`سرور جواب درستی نداد (خطای ${res.status}).`));
    history.push({role:"assistant",content:data.reply});store();
   }catch(e){
    if(mine!==controller)return;
