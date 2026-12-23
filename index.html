@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مسیرینو | کشف مهارت و مسیر یادگیری</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+ <div class="brand"><div class="logo">✦</div><div><strong>مسیرینو</strong><small>آینده‌ات را بساز</small></div></div>
+ <div class="nav-label">منوی اصلی</div>
+ <nav class="nav">
+  <button data-view="home" class="active"><span class="nav-icon">⌂</span>کشف حوزه‌ها</button>
+  <button data-view="recommend"><span class="nav-icon">✦</span>پیشنهادهای من</button>
+  <button data-view="saved"><span class="nav-icon">▤</span>مسیرهای من</button>
+  <button data-view="profile"><span class="nav-icon">♙</span>پنل شخصی</button>
+ </nav>
+ <div class="sidebar-bottom">
+  <div class="sidebar-note"><strong>✧ از همین امروز شروع کن!</strong>هر مهارت جدید، قدمی به سمت آینده‌ای است که دوست داری.</div>
+ </div>
+</aside>
+<main class="main">
+ <div class="topbar">
+  <div class="breadcrumb">مسیرینو / <span id="breadcrumb">کشف حوزه‌ها</span></div>
+  <button class="avatar-button" data-action="profile"><div class="avatar" id="avatar">♙</div><div><strong id="user-name">مهمان</strong><small id="user-status">تکمیل پروفایل</small></div></button>
+ </div>
+ <div id="content"></div>
+ <div class="footer">مسیرینو — سامانه کشف مهارت و مسیر یادگیری</div>
+</main>
+</div>
+
+<dialog id="profile-dialog"></dialog>
+<dialog id="detail-dialog"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<button type="button" class="mc-launch" id="mc-launch" aria-expanded="false" aria-controls="mc-panel">✦ دستیار هوشمند</button>
+<section class="mc-panel" id="mc-panel" role="dialog" aria-label="دستیار هوشمند مسیرینو" hidden>
+ <div class="mc-head"><div><strong>دستیار هوشمند مسیرینو</strong><small>مشاور مسیر یادگیری تو</small></div>
+  <button type="button" id="mc-clear">پاک کردن</button><button type="button" id="mc-close" aria-label="بستن">×</button></div>
+ <div class="mc-log" id="mc-log" aria-live="polite"></div>
+ <form class="mc-form" id="mc-form">
+  <textarea id="mc-input" maxlength="2000" placeholder="سؤالت را بنویس..." aria-label="پیام"></textarea>
+  <button type="submit" class="primary" id="mc-send">ارسال</button>
+ </form>
+ <div class="mc-foot">پیام و اطلاعات پروفایلت برای سرویس هوش مصنوعی ارسال می‌شود.</div>
+</section>
+<script src="script.js"></script>
+</body>
+</html>
